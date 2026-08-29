@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MT5 专业实盘复盘分析器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-6 font-sans">
+
+    <div class="max-w-6xl mx-auto space-y-6">
+        <!-- 拖拽上传区 -->
+        <div id="drop-zone" class="border-2 border-dashed border-amber-500/50 hover:border-amber-400 bg-slate-900/60 rounded-xl p-8 text-center cursor-pointer transition-all">
+            <svg class="w-12 h-12 mx-auto text-amber-500 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 0115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+            <p class="text-lg font-medium text-slate-200">点击选择文件 或 将 MT5 实盘 HTML 报告拖拽至此处</p>
+            <p class="text-xs text-slate-400 mt-1">数据安全 — 纯本地浏览器解析，不上传任何服务器</p>
+            <input type="file" id="file-input" accept=".html,.htm" class="hidden">
+        </div>
+
+        <!-- 筛选控制面板 -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-4">
+            <h3 class="text-sm font-semibold text-amber-500 flex items-center gap-2">🎛️ 多维度筛选控制面板</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div>
+                    <label class="block text-slate-400 mb-1">交易品种:</label>
+                    <div id="symbol-buttons" class="flex flex-wrap gap-1.5">
+                        <button class="filter-btn bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-bold" data-type="symbol" data-val="ALL">全部品种</button>
+                    </div>
+                </div>
+                <div class="flex gap-6">
+                    <div>
+                        <label class="block text-slate-400 mb-1">订单方向:</label>
+                        <div class="flex gap-1.5">
+                            <button class="filter-btn bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-bold" data-type="dir" data-val="ALL">全部</button>
+                            <button class="filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded" data-type="dir" data-val="buy">Buy</button>
+                            <button class="filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded" data-type="dir" data-val="sell">Sell</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1">结果筛选:</label>
+                        <div class="flex gap-1.5">
+                            <button class="filter-btn bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-bold" data-type="result" data-val="ALL">全部</button>
+                            <button class="filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded" data-type="result" data-val="win">仅盈利 (>0)</button>
+                            <button class="filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded" data-type="result" data-val="loss">仅亏损 (<0)</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 核心指标卡片 -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                <div class="text-xs text-slate-400">总交易次数</div>
+                <div id="stat-count" class="text-2xl font-bold mt-1">0</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                <div class="text-xs text-slate-400">总收益 ($)</div>
+                <div id="stat-profit" class="text-2xl font-bold mt-1 text-slate-200">$0.00</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                <div class="text-xs text-slate-400">胜率 (%)</div>
+                <div id="stat-winrate" class="text-2xl font-bold mt-1 text-emerald-400">0.0%</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                <div class="text-xs text-slate-400">盈亏比 (Payoff)</div>
+                <div id="stat-payoff" class="text-2xl font-bold mt-1 text-amber-400">0.00</div>
+            </div>
+        </div>
+
+        <!-- 资金曲线 -->
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-xl">
+            <h3 class="text-sm font-semibold text-slate-300 mb-4">📈 累计资金收益曲线</h3>
+            <div class="h-72 w-full"><canvas id="equityChart"></canvas></div>
+        </div>
+    </div>
+
+    <script>
+        let rawOrders = [];
+        let activeFilters = { symbol: 'ALL', dir: 'ALL', result: 'ALL' };
+        let chartInstance = null;
+
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-amber-400'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-amber-400'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+        });
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) handleFile(e.target.files[0]);
+        });
+
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => parseHTMLReport(e.target.result);
+            reader.readAsText(file);
+        }
+
+        // 解析 MT5 实盘 Positions 持仓记录
+        function parseHTMLReport(htmlText) {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(htmlText, 'text/html');
+            const rows = doc.querySelectorAll('tr');
+            
+            rawOrders = [];
+            const symbols = new Set();
+
+            rows.forEach(row => {
+                const cells = Array.from(row.querySelectorAll('td')).map(c => c.innerText.trim());
+                if (cells.length >= 10) {
+                    const type = cells[3]?.toLowerCase();
+                    if (type === 'buy' || type === 'sell') {
+                        const symbol = cells[2] || 'UNKNOWN';
+                        const volume = parseFloat(cells[4]) || 0;
+                        const profitStr = cells[cells.length - 1].replace(/\s/g, '').replace(/,/g, '');
+                        const profit = parseFloat(profitStr);
+
+                        if (!isNaN(profit)) {
+                            symbols.add(symbol);
+                            rawOrders.push({
+                                openTime: cells[0],
+                                closeTime: cells[8] || cells[0],
+                                symbol: symbol,
+                                type: type,
+                                volume: volume,
+                                profit: profit
+                            });
+                        }
+                    }
+                }
+            });
+
+            renderSymbolButtons(Array.from(symbols));
+            applyFiltersAndRender();
+        }
+
+        function renderSymbolButtons(symbols) {
+            const container = document.getElementById('symbol-buttons');
+            container.innerHTML = '<button class="filter-btn bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-bold" data-type="symbol" data-val="ALL">全部品种</button>';
+            symbols.forEach(s => {
+                container.innerHTML += `<button class="filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded" data-type="symbol" data-val="${s}">${s}</button>`;
+            });
+            bindFilterEvents();
+        }
+
+        function bindFilterEvents() {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.onclick = (e) => {
+                    const type = e.target.dataset.type;
+                    const val = e.target.dataset.val;
+
+                    e.target.parentElement.querySelectorAll('.filter-btn').forEach(b => {
+                        b.className = 'filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded';
+                    });
+                    e.target.className = 'filter-btn bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-bold';
+
+                    activeFilters[type] = val;
+                    applyFiltersAndRender();
+                };
+            });
+        }
+
+        function applyFiltersAndRender() {
+            let filtered = rawOrders.filter(o => {
+                if (activeFilters.symbol !== 'ALL' && o.symbol !== activeFilters.symbol) return false;
+                if (activeFilters.dir !== 'ALL' && o.type !== activeFilters.dir) return false;
+                if (activeFilters.result === 'win' && o.profit <= 0) return false;
+                if (activeFilters.result === 'loss' && o.profit >= 0) return false;
+                return true;
+            });
+
+            const totalCount = filtered.length;
+            const totalProfit = filtered.reduce((acc, o) => acc + o.profit, 0);
+            const wins = filtered.filter(o => o.profit > 0);
+            const losses = filtered.filter(o => o.profit < 0);
+            
+            const winRate = totalCount ? ((wins.length / totalCount) * 100).toFixed(1) : 0;
+            const avgWin = wins.length ? (wins.reduce((a, b) => a + b.profit, 0) / wins.length) : 0;
+            const avgLoss = losses.length ? Math.abs(losses.reduce((a, b) => a + b.profit, 0) / losses.length) : 0;
+            const payoff = avgLoss ? (avgWin / avgLoss).toFixed(2) : '0.00';
+
+            document.getElementById('stat-count').innerText = totalCount;
+            document.getElementById('stat-profit').innerText = `$${totalProfit.toFixed(2)}`;
+            document.getElementById('stat-profit').className = `text-2xl font-bold mt-1 ${totalProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+            document.getElementById('stat-winrate').innerText = `${winRate}%`;
+            document.getElementById('stat-payoff').innerText = payoff;
+
+            renderChart(filtered);
+        }
+
+        function renderChart(orders) {
+            const ctx = document.getElementById('equityChart').getContext('2d');
+            let cumProfit = 0;
+            const labels = ['0'];
+            const dataPoints = [0];
+
+            orders.forEach((o, index) => {
+                cumProfit += o.profit;
+                labels.push(`#${index + 1}`);
+                dataPoints.push(cumProfit);
+            });
+
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '累计盈亏 ($)',
+                        data: dataPoints,
+                        borderColor: '#f59e0b',
+                        backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                        fill: true,
+                        tension: 0.2,
+                        pointRadius: orders.length > 100 ? 0 : 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: '#1e293b' }, ticks: { color: '#64748b' } },
+                        y: { grid: { color: '#1e293b' }, ticks: { color: '#64748b' } }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
