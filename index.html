@@ -3,83 +3,141 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MT5 专业实盘复盘分析器</title>
+    <title>MT5 深度复盘与行为归因系统</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-6 font-sans">
 
-    <div class="max-w-6xl mx-auto space-y-6">
+    <div class="max-w-7xl mx-auto space-y-6">
+        
         <!-- 拖拽上传区 -->
-        <div id="drop-zone" class="border-2 border-dashed border-amber-500/50 hover:border-amber-400 bg-slate-900/60 rounded-xl p-8 text-center cursor-pointer transition-all">
-            <svg class="w-12 h-12 mx-auto text-amber-500 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 0115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
-            <p class="text-lg font-medium text-slate-200">点击选择文件 或 将 MT5 实盘 HTML 报告拖拽至此处</p>
-            <p class="text-xs text-slate-400 mt-1">数据安全 — 纯本地浏览器解析，不上传任何服务器</p>
+        <div id="drop-zone" class="border-2 border-dashed border-amber-500/50 hover:border-amber-400 bg-slate-900/60 rounded-xl p-6 text-center cursor-pointer transition-all">
+            <p class="text-base font-medium text-slate-200">点击选择文件 或 将 MT5 实盘 HTML 报告拖拽至此处</p>
+            <p class="text-xs text-slate-400 mt-1">本地解析 · 保护交易隐私 · 支持深层行为归因</p>
             <input type="file" id="file-input" accept=".html,.htm" class="hidden">
         </div>
 
-        <!-- 筛选控制面板 -->
-        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-4">
-            <h3 class="text-sm font-semibold text-amber-500 flex items-center gap-2">🎛️ 多维度筛选控制面板</h3>
+        <!-- 🚨 自动复盘诊断报告卡片（为什么亏损？下次注意什么？） -->
+        <div id="diagnostic-card" class="bg-slate-900 border border-amber-500/30 rounded-xl p-5 hidden space-y-3">
+            <h3 class="text-base font-bold text-amber-400 flex items-center gap-2">
+                <span>🔍 交易执行诊断报告与避坑指南</span>
+            </h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div>
-                    <label class="block text-slate-400 mb-1">交易品种:</label>
-                    <div id="symbol-buttons" class="flex flex-wrap gap-1.5">
-                        <button class="filter-btn bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-bold" data-type="symbol" data-val="ALL">全部品种</button>
-                    </div>
+                <div class="bg-rose-950/30 border border-rose-800/40 p-3.5 rounded-lg space-y-2">
+                    <div class="font-bold text-rose-400 text-sm">🔴 归因分析：为什么亏损？</div>
+                    <ul id="loss-reasons" class="list-disc list-inside space-y-1 text-slate-300">
+                        <li>等待导入数据分析...</li>
+                    </ul>
                 </div>
-                <div class="flex gap-6">
-                    <div>
-                        <label class="block text-slate-400 mb-1">订单方向:</label>
-                        <div class="flex gap-1.5">
-                            <button class="filter-btn bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-bold" data-type="dir" data-val="ALL">全部</button>
-                            <button class="filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded" data-type="dir" data-val="buy">Buy</button>
-                            <button class="filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded" data-type="dir" data-val="sell">Sell</button>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-slate-400 mb-1">结果筛选:</label>
-                        <div class="flex gap-1.5">
-                            <button class="filter-btn bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-bold" data-type="result" data-val="ALL">全部</button>
-                            <button class="filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded" data-type="result" data-val="win">仅盈利 (>0)</button>
-                            <button class="filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded" data-type="result" data-val="loss">仅亏损 (<0)</button>
-                        </div>
-                    </div>
+                <div class="bg-emerald-950/30 border border-emerald-800/40 p-3.5 rounded-lg space-y-2">
+                    <div class="font-bold text-emerald-400 text-sm">⚠️ 避坑指令：下次交易注意什么？</div>
+                    <ul id="action-rules" class="list-disc list-inside space-y-1 text-slate-300">
+                        <li>等待导入数据分析...</li>
+                    </ul>
                 </div>
             </div>
         </div>
 
-        <!-- 核心指标卡片 -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-                <div class="text-xs text-slate-400">总交易次数</div>
-                <div id="stat-count" class="text-2xl font-bold mt-1">0</div>
+        <!-- 📊 多维度归因统计网格 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- 1. 交易时段归因 -->
+            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl space-y-3">
+                <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">🕒 交易时段盈亏归因</h4>
+                <div class="space-y-2 text-xs">
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded">
+                        <span>亚盘 (08:00-15:00)</span>
+                        <span id="session-asia" class="font-mono font-bold">$0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded">
+                        <span>欧盘 (15:00-21:00)</span>
+                        <span id="session-europe" class="font-mono font-bold">$0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded">
+                        <span>美盘 (21:00-05:00)</span>
+                        <span id="session-us" class="font-mono font-bold">$0.00</span>
+                    </div>
+                </div>
             </div>
-            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-                <div class="text-xs text-slate-400">总收益 ($)</div>
-                <div id="stat-profit" class="text-2xl font-bold mt-1 text-slate-200">$0.00</div>
+
+            <!-- 2. 持仓时长归因 -->
+            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl space-y-3">
+                <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">⏱️ 持仓时长盈亏归因</h4>
+                <div class="space-y-2 text-xs">
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded">
+                        <span><15分钟 (超短剥头皮)</span>
+                        <span id="hold-short" class="font-mono font-bold">$0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded">
+                        <span>15分~2小时 (日内波段)</span>
+                        <span id="hold-mid" class="font-mono font-bold">$0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded">
+                        <span>>2小时 (趋势/扛单)</span>
+                        <span id="hold-long" class="font-mono font-bold">$0.00</span>
+                    </div>
+                </div>
             </div>
-            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-                <div class="text-xs text-slate-400">胜率 (%)</div>
-                <div id="stat-winrate" class="text-2xl font-bold mt-1 text-emerald-400">0.0%</div>
-            </div>
-            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-                <div class="text-xs text-slate-400">盈亏比 (Payoff)</div>
-                <div id="stat-payoff" class="text-2xl font-bold mt-1 text-amber-400">0.00</div>
+
+            <!-- 3. 情绪行为归因 -->
+            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl space-y-3">
+                <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">🧠 情绪与违规行为检测</h4>
+                <div class="space-y-2 text-xs">
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded">
+                        <span>报复性开仓 (平仓<5分再开)</span>
+                        <span id="revenge-stats" class="font-mono font-bold">0单 / $0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded">
+                        <span>平均盈利单持仓时长</span>
+                        <span id="avg-win-time" class="font-mono text-emerald-400">0分</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded">
+                        <span>平均亏损单持仓时长</span>
+                        <span id="avg-loss-time" class="font-mono text-rose-400">0分</span>
+                    </div>
+                </div>
             </div>
         </div>
 
         <!-- 资金曲线 -->
         <div class="bg-slate-900 border border-slate-800 p-5 rounded-xl">
-            <h3 class="text-sm font-semibold text-slate-300 mb-4">📈 累计资金收益曲线</h3>
-            <div class="h-72 w-full"><canvas id="equityChart"></canvas></div>
+            <h3 class="text-sm font-semibold text-slate-300 mb-3">📈 资金积累曲线</h3>
+            <div class="h-60 w-full"><canvas id="equityChart"></canvas></div>
         </div>
+
+        <!-- 📝 逐笔订单复盘与手动标记列表 -->
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-xl space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-sm font-bold text-slate-200">📋 逐笔订单复盘与打标 (按平仓时间倒序)</h3>
+                <span class="text-xs text-slate-400">可为每笔交易打标签，便于总结特定策略胜率</span>
+            </div>
+            
+            <div class="overflow-x-auto max-h-96 overflow-y-auto">
+                <table class="w-full text-left text-xs text-slate-300">
+                    <thead class="bg-slate-950 text-slate-400 sticky top-0">
+                        <tr>
+                            <th class="p-2">开仓/平仓时间</th>
+                            <th class="p-2">品种</th>
+                            <th class="p-2">方向</th>
+                            <th class="p-2">手数</th>
+                            <th class="p-2">持仓时长</th>
+                            <th class="p-2">盈亏 ($)</th>
+                            <th class="p-2">行为/策略打标</th>
+                        </tr>
+                    </thead>
+                    <tbody id="order-table-body" class="divide-y divide-slate-800">
+                        <!-- 动态渲染订单列表 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
     </div>
 
     <script>
         let rawOrders = [];
-        let activeFilters = { symbol: 'ALL', dir: 'ALL', result: 'ALL' };
         let chartInstance = null;
+        let userTags = JSON.parse(localStorage.getItem('mt5_order_tags') || '{}');
 
         const dropZone = document.getElementById('drop-zone');
         const fileInput = document.getElementById('file-input');
@@ -101,105 +159,165 @@
             reader.readAsText(file);
         }
 
-        // 解析 MT5 实盘 Positions 持仓记录
         function parseHTMLReport(htmlText) {
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlText, 'text/html');
             const rows = doc.querySelectorAll('tr');
             
             rawOrders = [];
-            const symbols = new Set();
 
             rows.forEach(row => {
                 const cells = Array.from(row.querySelectorAll('td')).map(c => c.innerText.trim());
                 if (cells.length >= 10) {
                     const type = cells[3]?.toLowerCase();
                     if (type === 'buy' || type === 'sell') {
+                        const openTime = new Date(cells[0].replace(/\./g, '/'));
+                        const closeTimeStr = cells[8] || cells[0];
+                        const closeTime = new Date(closeTimeStr.replace(/\./g, '/'));
                         const symbol = cells[2] || 'UNKNOWN';
                         const volume = parseFloat(cells[4]) || 0;
                         const profitStr = cells[cells.length - 1].replace(/\s/g, '').replace(/,/g, '');
                         const profit = parseFloat(profitStr);
 
-                        if (!isNaN(profit)) {
-                            symbols.add(symbol);
+                        if (!isNaN(profit) && !isNaN(openTime.getTime())) {
+                            const durationMinutes = Math.max(1, Math.round((closeTime - openTime) / 1000 / 60));
                             rawOrders.push({
-                                openTime: cells[0],
-                                closeTime: cells[8] || cells[0],
+                                id: `${cells[0]}_${volume}_${profit}`,
+                                openTime: openTime,
+                                closeTime: closeTime,
                                 symbol: symbol,
                                 type: type,
                                 volume: volume,
-                                profit: profit
+                                profit: profit,
+                                duration: durationMinutes
                             });
                         }
                     }
                 }
             });
 
-            renderSymbolButtons(Array.from(symbols));
-            applyFiltersAndRender();
+            // 按平仓时间排序
+            rawOrders.sort((a, b) => a.closeTime - b.closeTime);
+
+            analyzeData();
+            renderChart();
+            renderTable();
         }
 
-        function renderSymbolButtons(symbols) {
-            const container = document.getElementById('symbol-buttons');
-            container.innerHTML = '<button class="filter-btn bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-bold" data-type="symbol" data-val="ALL">全部品种</button>';
-            symbols.forEach(s => {
-                container.innerHTML += `<button class="filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded" data-type="symbol" data-val="${s}">${s}</button>`;
+        function analyzeData() {
+            if (!rawOrders.length) return;
+
+            let sessionAsia = 0, sessionEurope = 0, sessionUS = 0;
+            let holdShort = 0, holdMid = 0, holdLong = 0;
+            let winDurationSum = 0, winCount = 0;
+            let lossDurationSum = 0, lossCount = 0;
+            let revengeCount = 0, revengeProfit = 0;
+
+            rawOrders.forEach((o, index) => {
+                // 1. 时段归因 (按开仓时间小时数)
+                const hour = o.openTime.getHours();
+                if (hour >= 8 && hour < 15) sessionAsia += o.profit;
+                else if (hour >= 15 && hour < 21) sessionEurope += o.profit;
+                else sessionUS += o.profit;
+
+                // 2. 持仓时长归因
+                if (o.duration < 15) holdShort += o.profit;
+                else if (o.duration <= 120) holdMid += o.profit;
+                else holdLong += o.profit;
+
+                // 3. 均长计算
+                if (o.profit > 0) { winDurationSum += o.duration; winCount++; }
+                if (o.profit < 0) { lossDurationSum += o.duration; lossCount++; }
+
+                // 4. 报复性开仓检测 (上一单亏损，且本次开仓与上一单平仓间隔 < 5分钟)
+                if (index > 0) {
+                    const prev = rawOrders[index - 1];
+                    const gapMinutes = (o.openTime - prev.closeTime) / 1000 / 60;
+                    if (prev.profit < 0 && gapMinutes >= 0 && gapMinutes <= 5) {
+                        revengeCount++;
+                        revengeProfit += o.profit;
+                        o.isRevenge = true;
+                    }
+                }
             });
-            bindFilterEvents();
+
+            // 渲染 UI 归因数字
+            document.getElementById('session-asia').innerText = `$${sessionAsia.toFixed(2)}`;
+            document.getElementById('session-asia').className = `font-mono font-bold ${sessionAsia >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+            document.getElementById('session-europe').innerText = `$${sessionEurope.toFixed(2)}`;
+            document.getElementById('session-europe').className = `font-mono font-bold ${sessionEurope >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+            document.getElementById('session-us').innerText = `$${sessionUS.toFixed(2)}`;
+            document.getElementById('session-us').className = `font-mono font-bold ${sessionUS >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            document.getElementById('hold-short').innerText = `$${holdShort.toFixed(2)}`;
+            document.getElementById('hold-short').className = `font-mono font-bold ${holdShort >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+            document.getElementById('hold-mid').innerText = `$${holdMid.toFixed(2)}`;
+            document.getElementById('hold-mid').className = `font-mono font-bold ${holdMid >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+            document.getElementById('hold-long').innerText = `$${holdLong.toFixed(2)}`;
+            document.getElementById('hold-long').className = `font-mono font-bold ${holdLong >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            document.getElementById('revenge-stats').innerText = `${revengeCount}单 / $${revengeProfit.toFixed(2)}`;
+            document.getElementById('revenge-stats').className = `font-mono font-bold ${revengeProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            const avgWinTime = winCount ? Math.round(winDurationSum / winCount) : 0;
+            const avgLossTime = lossCount ? Math.round(lossDurationSum / lossCount) : 0;
+            document.getElementById('avg-win-time').innerText = `${avgWinTime}分钟`;
+            document.getElementById('avg-loss-time').innerText = `${avgLossTime}分钟`;
+
+            // 💡 生成诊断建议
+            generateDiagnostic(sessionAsia, sessionEurope, sessionUS, holdShort, holdLong, avgWinTime, avgLossTime, revengeCount, revengeProfit);
         }
 
-        function bindFilterEvents() {
-            document.querySelectorAll('.filter-btn').forEach(btn => {
-                btn.onclick = (e) => {
-                    const type = e.target.dataset.type;
-                    const val = e.target.dataset.val;
-
-                    e.target.parentElement.querySelectorAll('.filter-btn').forEach(b => {
-                        b.className = 'filter-btn bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded';
-                    });
-                    e.target.className = 'filter-btn bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-bold';
-
-                    activeFilters[type] = val;
-                    applyFiltersAndRender();
-                };
-            });
-        }
-
-        function applyFiltersAndRender() {
-            let filtered = rawOrders.filter(o => {
-                if (activeFilters.symbol !== 'ALL' && o.symbol !== activeFilters.symbol) return false;
-                if (activeFilters.dir !== 'ALL' && o.type !== activeFilters.dir) return false;
-                if (activeFilters.result === 'win' && o.profit <= 0) return false;
-                if (activeFilters.result === 'loss' && o.profit >= 0) return false;
-                return true;
-            });
-
-            const totalCount = filtered.length;
-            const totalProfit = filtered.reduce((acc, o) => acc + o.profit, 0);
-            const wins = filtered.filter(o => o.profit > 0);
-            const losses = filtered.filter(o => o.profit < 0);
+        function generateDiagnostic(asia, europe, us, short, long, avgWin, avgLoss, revengeCount, revengeProfit) {
+            const card = document.getElementById('diagnostic-card');
+            const lossList = document.getElementById('loss-reasons');
+            const actionList = document.getElementById('action-rules');
             
-            const winRate = totalCount ? ((wins.length / totalCount) * 100).toFixed(1) : 0;
-            const avgWin = wins.length ? (wins.reduce((a, b) => a + b.profit, 0) / wins.length) : 0;
-            const avgLoss = losses.length ? Math.abs(losses.reduce((a, b) => a + b.profit, 0) / losses.length) : 0;
-            const payoff = avgLoss ? (avgWin / avgLoss).toFixed(2) : '0.00';
+            card.classList.remove('hidden');
+            lossList.innerHTML = '';
+            actionList.innerHTML = '';
 
-            document.getElementById('stat-count').innerText = totalCount;
-            document.getElementById('stat-profit').innerText = `$${totalProfit.toFixed(2)}`;
-            document.getElementById('stat-profit').className = `text-2xl font-bold mt-1 ${totalProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-            document.getElementById('stat-winrate').innerText = `${winRate}%`;
-            document.getElementById('stat-payoff').innerText = payoff;
+            let lossReasons = [];
+            let actionRules = [];
 
-            renderChart(filtered);
+            // 诊断 1: 时段陷阱
+            const minSession = Math.min(asia, europe, us);
+            if (minSession === asia && asia < -100) {
+                lossReasons.push(`<b>亚盘清算严重</b>：亚盘累计亏损 $${Math.abs(asia).toFixed(0)}，黄金在亚盘假突破极多。`);
+                actionRules.push(`<b>规则 1</b>：亚盘（08:00-15:00）禁止做突破单，只观察不轻易挂单。`);
+            } else if (minSession === us && us < -100) {
+                lossReasons.push(`<b>美盘高波动失控</b>：美盘累计亏损 $${Math.abs(us).toFixed(0)}，数据面冲击较大。`);
+                actionRules.push(`<b>规则 1</b>：美盘数据公布前后 15 分钟切勿挂单，避开高滑点。`);
+            }
+
+            // 诊断 2: 拿不住盈利 vs 死扛亏损
+            if (avgLoss > avgWin * 1.5) {
+                lossReasons.push(`<b>典型的“拿不住盈利，死扛亏损”</b>：盈利单平均持仓仅 ${avgWin} 分钟，亏损单却死扛了 ${avgLoss} 分钟！`);
+                actionRules.push(`<b>规则 2</b>：严格设定硬止损，单笔亏损超过 30 分钟不符合预期直接手动离场，切勿死扛。`);
+            }
+
+            // 诊断 3: 报复性开仓
+            if (revengeCount > 5 && revengeProfit < 0) {
+                lossReasons.push(`<b>报复性情绪开仓严重</b>：存在 ${revengeCount} 笔亏损后5分钟内上脑开仓，导致额外的 $${Math.abs(revengeProfit).toFixed(0)} 亏损。`);
+                actionRules.push(`<b>规则 3</b>：平仓（尤其是亏损平仓）后，强制离场冷静 15 分钟，禁止无计划再次开仓。`);
+            }
+
+            if (!lossReasons.length) {
+                lossReasons.push('整体表现较均衡，亏损主要来自正常的概率回撤。');
+                actionRules.push('继续保持当前的交易纪律，严格执行风控。');
+            }
+
+            lossReasons.forEach(r => lossList.innerHTML += `<li>${r}</li>`);
+            actionRules.forEach(r => actionList.innerHTML += `<li>${r}</li>`);
         }
 
-        function renderChart(orders) {
+        function renderChart() {
             const ctx = document.getElementById('equityChart').getContext('2d');
             let cumProfit = 0;
             const labels = ['0'];
             const dataPoints = [0];
 
-            orders.forEach((o, index) => {
+            rawOrders.forEach((o, index) => {
                 cumProfit += o.profit;
                 labels.push(`#${index + 1}`);
                 dataPoints.push(cumProfit);
@@ -212,13 +330,13 @@
                 data: {
                     labels: labels,
                     datasets: [{
-                        label: '累计盈亏 ($)',
+                        label: '资金曲线',
                         data: dataPoints,
                         borderColor: '#f59e0b',
                         backgroundColor: 'rgba(245, 158, 11, 0.1)',
                         fill: true,
                         tension: 0.2,
-                        pointRadius: orders.length > 100 ? 0 : 3
+                        pointRadius: 0
                     }]
                 },
                 options: {
@@ -231,6 +349,46 @@
                     }
                 }
             });
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('order-table-body');
+            tbody.innerHTML = '';
+
+            // 倒序展示最近的订单
+            const displayOrders = [...rawOrders].reverse();
+
+            displayOrders.forEach(o => {
+                const tr = document.createElement('tr');
+                tr.className = o.isRevenge ? 'bg-rose-950/20 hover:bg-slate-800' : 'hover:bg-slate-800';
+                
+                const tag = userTags[o.id] || '';
+
+                tr.innerHTML = `
+                    <td class="p-2 text-slate-400 font-mono">${o.openTime.toLocaleString('zh-CN', {month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'})}</td>
+                    <td class="p-2 font-bold">${o.symbol}</td>
+                    <td class="p-2 ${o.type === 'buy' ? 'text-rose-400' : 'text-emerald-400'} font-bold">${o.type.toUpperCase()}</td>
+                    <td class="p-2 font-mono">${o.volume}</td>
+                    <td class="p-2 font-mono">${o.duration} 分钟</td>
+                    <td class="p-2 font-mono font-bold ${o.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}">$${o.profit.toFixed(2)} ${o.isRevenge ? '<span class="text-xs text-rose-400 font-normal">[情绪追单]</span>' : ''}</td>
+                    <td class="p-2">
+                        <select onchange="saveTag('${o.id}', this.value)" class="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded p-1">
+                            <option value="" ${tag===''?'selected':''}>未打标</option>
+                            <option value="PinBar假突破" ${tag==='PinBar假突破'?'selected':''}>PinBar假突破</option>
+                            <option value="情绪/追单" ${tag==='情绪/追单'?'selected':''}>情绪/追单</option>
+                            <option value="违规扛单" ${tag==='违规扛单'?'selected':''}>违规扛单</option>
+                            <option value="数据面冲高" ${tag==='数据面冲高'?'selected':''}>数据面冲高</option>
+                            <option value="完美执行策略" ${tag==='完美执行策略'?'selected':''}>完美执行策略</option>
+                        </select>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function saveTag(orderId, val) {
+            userTags[orderId] = val;
+            localStorage.setItem('mt5_order_tags', JSON.stringify(userTags));
         }
     </script>
 </body>
